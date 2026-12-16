@@ -1,0 +1,6 @@
+{
+  "name": "Banaras Gold",
+  "description": "Banaras Pure Gold Mustard Oil Company billing, stock inventory, pending bills, and daily sales tracker.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

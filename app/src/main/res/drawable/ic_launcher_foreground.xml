@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Outer gold emblem ring inside 66dp safe zone -->
+    <path
+        android:pathData="M54,23 A31,31 0 1,1 53.99,23 Z"
+        android:strokeWidth="2.5"
+        android:fillColor="#0A3519">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="23"
+                android:startY="23"
+                android:endX="85"
+                android:endY="85"
+                android:type="linear">
+                <item android:color="#FFF3B0" android:offset="0.0" />
+                <item android:color="#E5A91A" android:offset="0.5" />
+                <item android:color="#A66E00" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Royal Golden Crown at top of emblem -->
+    <path
+        android:pathData="M39,37 L42,29 L48,34 L54,26 L60,34 L66,29 L69,37 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="39"
+                android:startY="26"
+                android:endX="69"
+                android:endY="37"
+                android:type="linear">
+                <item android:color="#FFE885" android:offset="0.0" />
+                <item android:color="#F4B41A" android:offset="0.6" />
+                <item android:color="#C78205" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Golden Mustard Oil Drop -->
+    <path
+        android:pathData="M54,41 C54,41 68,57 68,66.5 C68,74.5 61.7,80.5 54,80.5 C46.3,80.5 40,74.5 40,66.5 C40,57 54,41 54,41 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="44"
+                android:startY="44"
+                android:endX="65"
+                android:endY="79"
+                android:type="linear">
+                <item android:color="#FFF6B8" android:offset="0.0" />
+                <item android:color="#F8C12C" android:offset="0.45" />
+                <item android:color="#D68600" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Specular shine inside oil drop -->
+    <path
+        android:fillColor="#88FFFFFF"
+        android:pathData="M48.5,56 C46.5,60 45.5,64 46.5,68.5 C47,70.5 48.8,70.2 48.5,68 C48,64.5 48.8,61 50.5,57.5 C51.2,56 49.3,54.8 48.5,56 Z" />
+</vector>

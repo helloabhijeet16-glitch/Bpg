@@ -1,0 +1,182 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCompanyProfile(data, userId) {
+      return data.userId == userId &&
+             data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 80 &&
+             data.location is string && data.location.size() >= 1 && data.location.size() <= 100 &&
+             data.petiSize is int && data.petiSize >= 1 && data.petiSize <= 100 &&
+             data.nextBillNumber is int && data.nextBillNumber >= 1 && data.nextBillNumber <= 10000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStockCategory(category) {
+      return category in ['SARSO', 'OIL', 'PACKET', 'JAR_5L', 'JAR_5KG', 'PETI'];
+    }
+
+    function isValidStockItem(data, userId) {
+      return data.userId == userId &&
+             isValidStockCategory(data.category) &&
+             data.titleHindi is string && data.titleHindi.size() >= 1 && data.titleHindi.size() <= 40 &&
+             data.titleEnglish is string && data.titleEnglish.size() >= 1 && data.titleEnglish.size() <= 40 &&
+             data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 16 &&
+             (data.quantity is int || data.quantity is float) && data.quantity >= 0 && data.quantity <= 10000000 &&
+             (data.ratePerUnit is int || data.ratePerUnit is float) && data.ratePerUnit >= 0 && data.ratePerUnit <= 1000000 &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 50 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBillCategory(category) {
+      return category in ['SARSO', 'OIL', 'PACKET', 'JAR_5L', 'JAR_5KG', 'PETI', 'MIXED'];
+    }
+
+    function isValidBillStatus(status) {
+      return status in ['PAID', 'PENDING'];
+    }
+
+    function isValidBill(data, userId) {
+      return data.userId == userId &&
+             data.billNumber is int && data.billNumber >= 1 && data.billNumber <= 10000000 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+             (!('customerPhone' in data) || (data.customerPhone is string && data.customerPhone.size() <= 20)) &&
+             isValidBillCategory(data.itemCategory) &&
+             data.itemSummary is string && data.itemSummary.size() >= 1 && data.itemSummary.size() <= 200 &&
+             (data.quantity is int || data.quantity is float) && data.quantity >= 0 && data.quantity <= 1000000 &&
+             (data.totalAmount is int || data.totalAmount is float) && data.totalAmount >= 0 && data.totalAmount <= 100000000 &&
+             (data.paidAmount is int || data.paidAmount is float) && data.paidAmount >= 0 && data.paidAmount <= data.totalAmount &&
+             isValidBillStatus(data.status) &&
+             data.billDateKey is string && data.billDateKey.size() == 10 &&
+             data.timeLabel is string && data.timeLabel.size() >= 1 && data.timeLabel.size() <= 20 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidActivityType(type) {
+      return type in ['BILL_PAID', 'BILL_PENDING', 'STOCK_ADDED', 'PAYMENT_RECEIVED'];
+    }
+
+    function isValidActivityLog(data, userId) {
+      return data.userId == userId &&
+             isValidActivityType(data.type) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.timeLabel is string && data.timeLabel.size() >= 1 && data.timeLabel.size() <= 20 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'companyName', 'location', 'petiSize', 'nextBillNumber', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'companyName', 'location', 'petiSize', 'nextBillNumber', 'createdAt', 'updatedAt']) &&
+                       isValidCompanyProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidCompanyProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['companyName', 'location', 'petiSize', 'nextBillNumber', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /stock_items/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         incoming().keys().hasAll(['userId', 'category', 'titleHindi', 'titleEnglish', 'unit', 'quantity', 'ratePerUnit', 'sortOrder', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'category', 'titleHindi', 'titleEnglish', 'unit', 'quantity', 'ratePerUnit', 'sortOrder', 'createdAt', 'updatedAt']) &&
+                         isValidStockItem(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         isValidStockItem(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().category == existing().category &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'ratePerUnit', 'titleHindi', 'titleEnglish', 'unit', 'sortOrder', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+
+      match /bills/{billId} {
+        allow get: if isOwner(userId) && isValidId(billId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(billId) &&
+                         incoming().keys().hasAll(['userId', 'billNumber', 'customerName', 'itemCategory', 'itemSummary', 'quantity', 'totalAmount', 'paidAmount', 'status', 'billDateKey', 'timeLabel', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'billNumber', 'customerName', 'customerPhone', 'itemCategory', 'itemSummary', 'quantity', 'totalAmount', 'paidAmount', 'status', 'billDateKey', 'timeLabel', 'createdAt', 'updatedAt']) &&
+                         isValidBill(incoming(), userId);
+
+        // Action-based update with terminal state lock once status == 'PAID'
+        allow update: if isOwner(userId) &&
+                         isValidId(billId) &&
+                         isValidBill(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().billNumber == existing().billNumber &&
+                         incoming().createdAt == existing().createdAt &&
+                         existing().status == 'PENDING' &&
+                         (
+                           (
+                             incoming().status == 'PAID' &&
+                             incoming().paidAmount == existing().totalAmount &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paidAmount', 'updatedAt'])
+                           ) ||
+                           (
+                             incoming().status == 'PENDING' &&
+                             incoming().paidAmount >= existing().paidAmount &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'updatedAt'])
+                           )
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(billId);
+      }
+
+      match /activities/{activityId} {
+        allow get: if isOwner(userId) && isValidId(activityId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(activityId) &&
+                         incoming().keys().hasAll(['userId', 'type', 'title', 'timeLabel', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'type', 'title', 'timeLabel', 'createdAt']) &&
+                         isValidActivityLog(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(activityId);
+      }
+    }
+  }
+}

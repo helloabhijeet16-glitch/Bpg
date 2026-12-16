@@ -1,0 +1,248 @@
+{
+  "entities": {
+    "CompanyProfile": {
+      "title": "CompanyProfile",
+      "description": "Company profile, billing counter sequence, and packaging ratio settings for a signed-in user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID owning this profile."
+        },
+        "companyName": {
+          "type": "string",
+          "description": "Business name displayed in the top bar."
+        },
+        "location": {
+          "type": "string",
+          "description": "Business city and state."
+        },
+        "petiSize": {
+          "type": "integer",
+          "description": "Number of pieces per peti carton."
+        },
+        "nextBillNumber": {
+          "type": "integer",
+          "description": "Sequential invoice number counter."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "companyName",
+        "location",
+        "petiSize",
+        "nextBillNumber",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StockItem": {
+      "title": "StockItem",
+      "description": "Inventory item for Sarso, Oil, Packet, 5L Jar, 5Kg Jar, or Peti.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["SARSO", "OIL", "PACKET", "JAR_5L", "JAR_5KG", "PETI"],
+          "description": "Fixed inventory SKU category."
+        },
+        "titleHindi": {
+          "type": "string",
+          "description": "Hindi display label."
+        },
+        "titleEnglish": {
+          "type": "string",
+          "description": "English display label."
+        },
+        "unit": {
+          "type": "string",
+          "description": "Measurement unit (Kg, Ltr, Pcs)."
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Current stock quantity."
+        },
+        "ratePerUnit": {
+          "type": "number",
+          "description": "Unit selling rate in INR."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "description": "Display order on dashboard."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "category",
+        "titleHindi",
+        "titleEnglish",
+        "unit",
+        "quantity",
+        "ratePerUnit",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Bill": {
+      "title": "Bill",
+      "description": "Customer sales invoice created from Billing Counter.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "billNumber": {
+          "type": "integer",
+          "description": "Sequential bill number."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Customer or shop name."
+        },
+        "customerPhone": {
+          "type": "string",
+          "description": "Optional customer phone number."
+        },
+        "itemCategory": {
+          "type": "string",
+          "enum": ["SARSO", "OIL", "PACKET", "JAR_5L", "JAR_5KG", "PETI", "MIXED"],
+          "description": "Primary product category sold."
+        },
+        "itemSummary": {
+          "type": "string",
+          "description": "Line item summary text."
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Sold quantity."
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "Total bill amount in INR."
+        },
+        "paidAmount": {
+          "type": "number",
+          "description": "Amount received in INR."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PAID", "PENDING"],
+          "description": "Payment status."
+        },
+        "billDateKey": {
+          "type": "string",
+          "description": "YYYY-MM-DD date key for daily sales reporting."
+        },
+        "timeLabel": {
+          "type": "string",
+          "description": "Display time such as 10:15 AM."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "billNumber",
+        "customerName",
+        "itemCategory",
+        "itemSummary",
+        "quantity",
+        "totalAmount",
+        "paidAmount",
+        "status",
+        "billDateKey",
+        "timeLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Recent business activity log entry for bills, payments, and stock updates.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["BILL_PAID", "BILL_PENDING", "STOCK_ADDED", "PAYMENT_RECEIVED"],
+          "description": "Activity event type."
+        },
+        "title": {
+          "type": "string",
+          "description": "Display summary of the activity."
+        },
+        "timeLabel": {
+          "type": "string",
+          "description": "Display time such as 09:30 AM."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "type",
+        "title",
+        "timeLabel",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/CompanyProfile" },
+      "description": "Company settings and billing counter state per user."
+    },
+    "/users/{userId}/stock_items/{itemId}": {
+      "schema": { "$ref": "#/entities/StockItem" },
+      "description": "Inventory SKUs scoped to the authenticated user."
+    },
+    "/users/{userId}/bills/{billId}": {
+      "schema": { "$ref": "#/entities/Bill" },
+      "description": "Customer bills scoped to the authenticated user."
+    },
+    "/users/{userId}/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Recent business activities scoped to the authenticated user."
+    }
+  }
+}
