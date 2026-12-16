@@ -13,6 +13,7 @@ import com.example.data.StockItem
 import com.example.data.UiState
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -65,7 +67,13 @@ class MainViewModel(
     private val _snackbarEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val snackbarEvents = _snackbarEvents.asSharedFlow()
 
+    private val _retryTrigger = MutableStateFlow(0)
+
     init {
+        ensureSeedData()
+    }
+
+    private fun ensureSeedData() {
         viewModelScope.launch {
             repository.ensureInitialBusinessData(currentUserId)
                 .onFailure { error ->
@@ -74,42 +82,50 @@ class MainViewModel(
         }
     }
 
-    val uiState: StateFlow<UiState<DashboardData>> = combine(
-        repository.observeCompanyProfile(currentUserId),
-        repository.observeStockItems(currentUserId),
-        repository.observeBills(currentUserId),
-        repository.observeActivities(currentUserId)
-    ) { profile, stockItems, bills, activities ->
-        val todayKey = BanarasRepository.currentDateKey()
-        val todayBills = bills.filter { it.billDateKey == todayKey }
-        val activeBills = todayBills.ifEmpty { bills }
-        val pendingBills = bills.filter { it.statusEnum() == BillStatus.PENDING }
+    fun retrySync() {
+        ensureSeedData()
+        _retryTrigger.value += 1
+    }
 
-        val summary = TodaySalesSummary(
-            totalBills = activeBills.size,
-            totalSalesAmount = activeBills.sumOf { it.totalAmount },
-            totalPaidAmount = activeBills.sumOf { it.paidAmount },
-            pendingCount = pendingBills.size,
-            totalPendingAmount = pendingBills.sumOf { it.remainingAmount() }
-        )
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val uiState: StateFlow<UiState<DashboardData>> = _retryTrigger.flatMapLatest {
+        combine(
+            repository.observeCompanyProfile(currentUserId),
+            repository.observeStockItems(currentUserId),
+            repository.observeBills(currentUserId),
+            repository.observeActivities(currentUserId)
+        ) { profile, stockItems, bills, activities ->
+            val todayKey = BanarasRepository.currentDateKey()
+            val todayBills = bills.filter { it.billDateKey == todayKey }
+            val activeBills = todayBills.ifEmpty { bills }
+            val pendingBills = bills.filter { it.statusEnum() == BillStatus.PENDING }
 
-        UiState.Success(
-            DashboardData(
-                profile = profile ?: CompanyProfile(userId = currentUserId),
-                stockItems = stockItems,
-                bills = bills,
-                activities = activities,
-                todaySales = summary
+            val summary = TodaySalesSummary(
+                totalBills = activeBills.size,
+                totalSalesAmount = activeBills.sumOf { it.totalAmount },
+                totalPaidAmount = activeBills.sumOf { it.paidAmount },
+                pendingCount = pendingBills.size,
+                totalPendingAmount = pendingBills.sumOf { it.remainingAmount() }
             )
-        ) as UiState<DashboardData>
-    }.catch { error ->
-        val firestoreError = generateSequence(error) { it.cause }
-            .filterIsInstance<FirebaseFirestoreException>()
-            .firstOrNull()
-        if (firestoreError == null && error is CancellationException) throw error
-        val rootError = firestoreError ?: error
-        Log.w(TAG, "Error observing dashboard state", rootError)
-        emit(UiState.Error(rootError.localizedMessage ?: "Failed to sync business data"))
+
+            UiState.Success(
+                DashboardData(
+                    profile = profile ?: CompanyProfile(userId = currentUserId),
+                    stockItems = stockItems,
+                    bills = bills,
+                    activities = activities,
+                    todaySales = summary
+                )
+            ) as UiState<DashboardData>
+        }.catch { error ->
+            val firestoreError = generateSequence(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (firestoreError == null && error is CancellationException) throw error
+            val rootError = firestoreError ?: error
+            Log.w(TAG, "Error observing dashboard state", rootError)
+            emit(UiState.Error(rootError.localizedMessage ?: "Failed to sync business data"))
+        }
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),

@@ -193,7 +193,7 @@ private fun BanarasAuthenticatedShell(
                                 color = Color.White
                             )
                             Button(
-                                onClick = { viewModel.navigateBackToHome() },
+                                onClick = { viewModel.retrySync() },
                                 colors = ButtonDefaults.buttonColors(containerColor = GoldAmber)
                             ) {
                                 Text("पुनः प्रयास करें", color = ForestDeep)
