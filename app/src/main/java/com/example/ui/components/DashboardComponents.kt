@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -115,7 +116,7 @@ fun HeroBannerSection(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(176.dp)
+            .aspectRatio(1376f / 768f)
             .background(ForestDeep)
     ) {
         Image(
@@ -164,11 +165,12 @@ fun CompanyInfoStrip(
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_store_icon),
-                contentDescription = "Store Icon",
-                contentScale = ContentScale.Fit,
+                contentDescription = "Banaras Pure Gold Brand Logo",
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(1.dp, GoldBorder.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
             )
             Spacer(modifier = Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1.25f)) {
@@ -260,6 +262,7 @@ private data class ActionCardSpec(
     val title: String,
     val subtitleHindi: String,
     @DrawableRes val imageRes: Int,
+    @DrawableRes val secondaryImageRes: Int? = null,
     val topColor: Color,
     val bottomColor: Color,
     val testTag: String,
@@ -280,7 +283,7 @@ fun ActionGridSection(
     val cards = listOf(
         ActionCardSpec(
             title = "Billing Counter",
-            subtitleHindi = "नया बिल बनाएं",
+            subtitleHindi = "खरीद व बिक्री बिल",
             imageRes = R.drawable.img_card_billing,
             topColor = BillingCardTop,
             bottomColor = BillingCardBottom,
@@ -299,7 +302,7 @@ fun ActionGridSection(
         ActionCardSpec(
             title = "Sarso Stock",
             subtitleHindi = "सरसों का स्टॉक",
-            imageRes = R.drawable.img_card_sarso,
+            imageRes = R.drawable.img_real_sarso,
             topColor = SarsoCardTop,
             bottomColor = SarsoCardBottom,
             testTag = "card_sarso_stock",
@@ -308,7 +311,7 @@ fun ActionGridSection(
         ActionCardSpec(
             title = "Oil Stock",
             subtitleHindi = "तेल का स्टॉक",
-            imageRes = R.drawable.img_card_oil,
+            imageRes = R.drawable.img_real_oil,
             topColor = OilCardTop,
             bottomColor = OilCardBottom,
             testTag = "card_oil_stock",
@@ -317,7 +320,7 @@ fun ActionGridSection(
         ActionCardSpec(
             title = "Packet Stock",
             subtitleHindi = "पैकेट का स्टॉक",
-            imageRes = R.drawable.img_card_packet,
+            imageRes = R.drawable.img_real_packet,
             topColor = PacketCardTop,
             bottomColor = PacketCardBottom,
             testTag = "card_packet_stock",
@@ -326,7 +329,8 @@ fun ActionGridSection(
         ActionCardSpec(
             title = "Jar & Peti Stock",
             subtitleHindi = "जार और पेटी",
-            imageRes = R.drawable.img_card_jar,
+            imageRes = R.drawable.img_real_jar,
+            secondaryImageRes = R.drawable.img_real_peti,
             topColor = JarCardTop,
             bottomColor = JarCardBottom,
             testTag = "card_jar_peti_stock",
@@ -388,14 +392,43 @@ private fun DashboardActionCard(
             modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(
-                painter = painterResource(id = spec.imageRes),
-                contentDescription = spec.title,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .size(width = 64.dp, height = 68.dp)
-                    .clip(RoundedCornerShape(10.dp))
-            )
+            if (spec.secondaryImageRes != null) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 66.dp, height = 68.dp)
+                ) {
+                    Image(
+                        painter = painterResource(id = spec.secondaryImageRes),
+                        contentDescription = "Peti Cardboard Box",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(width = 38.dp, height = 38.dp)
+                            .align(Alignment.BottomEnd)
+                            .clip(RoundedCornerShape(8.dp))
+                    )
+                    Image(
+                        painter = painterResource(id = spec.imageRes),
+                        contentDescription = spec.title,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .size(width = 44.dp, height = 52.dp)
+                            .align(Alignment.TopStart)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(CreamSurface.copy(alpha = 0.85f))
+                    )
+                }
+            } else {
+                Image(
+                    painter = painterResource(id = spec.imageRes),
+                    contentDescription = spec.title,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .size(width = 62.dp, height = 70.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(CreamSurface.copy(alpha = 0.72f))
+                        .padding(2.dp)
+                )
+            }
             Spacer(modifier = Modifier.width(6.dp))
             Column(
                 modifier = Modifier
@@ -431,7 +464,7 @@ private fun DashboardActionCard(
                         modifier = Modifier
                             .size(22.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF2B1C10).copy(alpha = 0.85f)),
+                            .background(ForestDeep),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -553,6 +586,11 @@ fun StockSummarySection(
                                     modifier = Modifier.weight(1f)
                                 )
                             }
+                            if (rowCats.size < cols) {
+                                repeat(cols - rowCats.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
                         }
                     }
                 }
@@ -571,12 +609,13 @@ private fun StockSummaryTile(
     modifier: Modifier = Modifier
 ) {
     val imgRes = when (category) {
-        StockCategory.SARSO -> R.drawable.img_sum_sarso
-        StockCategory.OIL -> R.drawable.img_sum_oil
-        StockCategory.PACKET -> R.drawable.img_sum_packet
-        StockCategory.JAR_5L -> R.drawable.img_sum_jar5l
-        StockCategory.JAR_5KG -> R.drawable.img_sum_jar5kg
-        StockCategory.PETI -> R.drawable.img_sum_peti
+        StockCategory.SARSO -> R.drawable.img_real_sarso
+        StockCategory.OIL -> R.drawable.img_real_oil
+        StockCategory.PACKET -> R.drawable.img_real_packet
+        StockCategory.HALF_LTR -> R.drawable.img_real_packet
+        StockCategory.JAR_5L -> R.drawable.img_real_jar
+        StockCategory.JAR_5KG -> R.drawable.img_real_jar
+        StockCategory.PETI -> R.drawable.img_real_peti
     }
 
     Surface(
@@ -600,8 +639,10 @@ private fun StockSummaryTile(
                 contentDescription = category.titleEnglish,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(34.dp)
+                    .size(width = 50.dp, height = 44.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(CreamWarm.copy(alpha = 0.5f))
+                    .padding(2.dp)
             )
             Spacer(modifier = Modifier.height(3.dp))
             Text(
@@ -719,7 +760,7 @@ private fun TodaySalesReportCard(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "आज की बिक्री रिपोर्ट",
+                    text = "आज की खरीद व बिक्री रिपोर्ट",
                     style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
                     fontWeight = FontWeight.Bold,
                     color = Color.White
@@ -733,12 +774,14 @@ private fun TodaySalesReportCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(
-                    modifier = Modifier.weight(1.2f),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                    modifier = Modifier.weight(1.25f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     SalesRowItem("कुल बिल", "${todaySales.totalBills}")
                     HorizontalDivider(color = GoldBorder.copy(alpha = 0.35f))
                     SalesRowItem("कुल बिक्री", "₹ ${BanarasRepository.formatQuantity(todaySales.totalSalesAmount)}")
+                    HorizontalDivider(color = GoldBorder.copy(alpha = 0.35f))
+                    SalesRowItem("कुल खरीद", "₹ ${BanarasRepository.formatQuantity(todaySales.todayPurchaseAmount)}")
                     HorizontalDivider(color = GoldBorder.copy(alpha = 0.35f))
                     SalesRowItem("कुल भुगतान", "₹ ${BanarasRepository.formatQuantity(todaySales.totalPaidAmount)}")
                 }
@@ -747,8 +790,8 @@ private fun TodaySalesReportCard(
 
                 RisingSalesBarChart(
                     modifier = Modifier
-                        .weight(0.95f)
-                        .height(78.dp)
+                        .weight(0.9f)
+                        .height(82.dp)
                 )
             }
         }
@@ -953,6 +996,87 @@ fun ActivityRow(item: ActivityLog) {
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
             color = SubtextOlive
         )
+    }
+}
+
+@Composable
+fun KachiGhaniProcessCard(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp)
+            .shadow(4.dp, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .testTag("kachi_ghani_process_card"),
+        shape = RoundedCornerShape(14.dp),
+        color = CreamSurface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, GoldBorder.copy(alpha = 0.65f))
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Brush.horizontalGradient(listOf(ForestMid, ForestDark)))
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_brand_logo),
+                        contentDescription = "Banaras Pure Gold Logo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "फैक्ट्री उत्पादन • सरसों खपत व खली",
+                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(ForestDeep)
+                        .border(1.dp, GoldBorder.copy(alpha = 0.7f), RoundedCornerShape(50))
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = "फोल्डर खोलें",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = GoldCrown,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = "Open Factory Production & Khali Folder",
+                        tint = GoldCrown,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+            Image(
+                painter = painterResource(id = R.drawable.img_oil_process),
+                contentDescription = "Banaras Pure Gold Mustard Oil Extraction & Double Filtration Process",
+                contentScale = ContentScale.FillWidth,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(960f / 904f)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(10.dp))
+            )
+        }
     }
 }
 

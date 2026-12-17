@@ -17,10 +17,11 @@ enum class StockCategory(
 ) {
     SARSO("sarso", "सरसों", "Sarso Stock", "Kg", 1250.0, 68.0, 0),
     OIL("oil", "तेल", "Oil Stock", "Ltr", 2000.0, 175.0, 1),
-    PACKET("packet", "पैकेट", "Packet Stock", "Pcs", 5000.0, 165.0, 2),
-    JAR_5L("jar_5l", "5 Ltr जार", "5 Ltr Jar", "Pcs", 500.0, 880.0, 3),
-    JAR_5KG("jar_5kg", "5 Kg जार", "5 Kg Jar", "Pcs", 300.0, 920.0, 4),
-    PETI("peti", "पेटी", "Peti Stock", "Pcs", 100.0, 1650.0, 5);
+    PACKET("packet", "1L पाउच", "1L Pouch Stock", "Pcs", 5000.0, 165.0, 2),
+    HALF_LTR("half_ltr", "आधा लीटर (500ml)", "500ml Pouch Stock", "Pcs", 400.0, 90.0, 3),
+    JAR_5L("jar_5l", "5 Ltr जार", "5 Ltr Jar", "Pcs", 500.0, 880.0, 4),
+    JAR_5KG("jar_5kg", "5 Kg जार", "5 Kg Jar", "Pcs", 300.0, 920.0, 5),
+    PETI("peti", "पेटी", "Peti Stock", "Pcs", 100.0, 1650.0, 6);
 
     companion object {
         fun fromRaw(raw: String?): StockCategory =
@@ -42,7 +43,10 @@ enum class ActivityType {
     BILL_PAID,
     BILL_PENDING,
     STOCK_ADDED,
-    PAYMENT_RECEIVED;
+    PAYMENT_RECEIVED,
+    PURCHASE_ADDED,
+    PURCHASE_PAID,
+    MILL_BATCH;
 
     companion object {
         fun fromRaw(raw: String?): ActivityType =
@@ -105,6 +109,30 @@ data class Bill(
 
 @Keep
 @IgnoreExtraProperties
+data class Purchase(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val purchaseNumber: Long = 2001L,
+    val supplierName: String = "",
+    val supplierPhone: String? = null,
+    val itemCategory: String = StockCategory.SARSO.name,
+    val itemSummary: String = "",
+    val quantity: Double = 0.0,
+    val ratePerUnit: Double = 0.0,
+    val totalAmount: Double = 0.0,
+    val paidAmount: Double = 0.0,
+    val status: String = BillStatus.PAID.name,
+    val purchaseDateKey: String = "",
+    val timeLabel: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    fun statusEnum(): BillStatus = BillStatus.fromRaw(status)
+    fun remainingAmount(): Double = (totalAmount - paidAmount).coerceAtLeast(0.0)
+}
+
+@Keep
+@IgnoreExtraProperties
 data class ActivityLog(
     @DocumentId val id: String = "",
     val userId: String = "",
@@ -114,6 +142,25 @@ data class ActivityLog(
     @ServerTimestamp val createdAt: Timestamp? = null
 ) {
     fun typeEnum(): ActivityType = ActivityType.fromRaw(type)
+}
+
+@Keep
+@IgnoreExtraProperties
+data class MillBatch(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val batchNumber: Long = 1L,
+    val sarsoUsedKg: Double = 0.0,
+    val oilProducedLtr: Double = 0.0,
+    val khaliProducedKg: Double = 0.0,
+    val notes: String? = null,
+    val batchDateKey: String = "",
+    val timeLabel: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    fun oilRecoveryPercent(): Double =
+        if (sarsoUsedKg > 0.0) (oilProducedLtr / sarsoUsedKg) * 100.0 else 0.0
 }
 
 sealed interface UiState<out T> {

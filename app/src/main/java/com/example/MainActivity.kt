@@ -56,6 +56,7 @@ import com.example.ui.components.BanarasBottomNavBar
 import com.example.ui.screens.AccountsScreen
 import com.example.ui.screens.AllActivityScreen
 import com.example.ui.screens.BillingCounterScreen
+import com.example.ui.screens.FactoryMillScreen
 import com.example.ui.screens.HomeDashboardScreen
 import com.example.ui.screens.PendingBillsScreen
 import com.example.ui.screens.ReportsScreen
@@ -216,8 +217,9 @@ private fun BanarasAuthenticatedShell(
                             BillingCounterScreen(
                                 data = data,
                                 preselectedCategory = dest.preselectedCategory,
+                                initialIsPurchase = dest.initialIsPurchase,
                                 isMutating = isMutating,
-                                onCreateBill = { item, name, phone, qty, total, paid, isPaid ->
+                                onCreateBill = { item, name, phone, qty, total, paid, isPaid, summary ->
                                     viewModel.createBill(
                                         profile = data.profile,
                                         stockItem = item,
@@ -227,6 +229,22 @@ private fun BanarasAuthenticatedShell(
                                         totalAmount = total,
                                         paidAmount = paid,
                                         isPaid = isPaid,
+                                        itemSummaryOverride = summary,
+                                        onSuccess = { viewModel.navigateBackToHome() }
+                                    )
+                                },
+                                onCreatePurchase = { item, supplier, phone, qty, rate, total, paid, isPaid, summary ->
+                                    viewModel.createPurchase(
+                                        purchaseNumber = data.nextPurchaseNumber,
+                                        stockItem = item,
+                                        supplierName = supplier,
+                                        supplierPhone = phone,
+                                        quantity = qty,
+                                        ratePerUnit = rate,
+                                        totalAmount = total,
+                                        paidAmount = paid,
+                                        isPaid = isPaid,
+                                        itemSummaryOverride = summary,
                                         onSuccess = { viewModel.navigateBackToHome() }
                                     )
                                 },
@@ -239,7 +257,9 @@ private fun BanarasAuthenticatedShell(
                                 data = data,
                                 isMutating = isMutating,
                                 onMarkPaid = { viewModel.markBillPaid(it) },
-                                onPartialPay = { bill, amt -> viewModel.addPartialPayment(bill, amt) },
+                                onPartialPay = { bill, amt, mode ->
+                                    viewModel.addPartialPayment(bill, amt, mode)
+                                },
                                 onCreateNewBill = { viewModel.navigateTo(AppDestination.BillingCounter()) },
                                 onBack = { viewModel.navigateBackToHome() }
                             )
@@ -253,6 +273,17 @@ private fun BanarasAuthenticatedShell(
                                 onAdjustStock = { item, delta, newRate ->
                                     viewModel.adjustStock(item, delta, newRate)
                                 },
+                                onPackPeti = { packetItem, petiItem, petiCount, petiSize ->
+                                    viewModel.packPetiFromPackets(packetItem, petiItem, petiCount, petiSize)
+                                },
+                                onOpenPurchaseEntry = { category ->
+                                    viewModel.navigateTo(
+                                        AppDestination.BillingCounter(
+                                            preselectedCategory = category,
+                                            initialIsPurchase = true
+                                        )
+                                    )
+                                },
                                 onBack = { viewModel.navigateBackToHome() }
                             )
                         }
@@ -260,6 +291,16 @@ private fun BanarasAuthenticatedShell(
                         is AppDestination.Reports -> {
                             ReportsScreen(
                                 data = data,
+                                isMutating = isMutating,
+                                onMarkPurchasePaid = { viewModel.markPurchasePaid(it) },
+                                onOpenPurchaseEntry = {
+                                    viewModel.navigateTo(
+                                        AppDestination.BillingCounter(
+                                            preselectedCategory = com.example.data.StockCategory.SARSO,
+                                            initialIsPurchase = true
+                                        )
+                                    )
+                                },
                                 onBack = { viewModel.navigateBackToHome() }
                             )
                         }
@@ -280,6 +321,36 @@ private fun BanarasAuthenticatedShell(
                                 isMutating = isMutating,
                                 onSaveSettings = { name, loc, peti ->
                                     viewModel.updateCompanySettings(name, loc, peti)
+                                },
+                                onBack = { viewModel.navigateBackToHome() }
+                            )
+                        }
+
+                        is AppDestination.FactoryMill -> {
+                            FactoryMillScreen(
+                                data = data,
+                                isMutating = isMutating,
+                                onRecordMillBatch = { batchNum, sarsoItem, oilItem, sarsoUsed, oilOut, khaliOut, notes ->
+                                    viewModel.recordMillBatch(
+                                        batchNumber = batchNum,
+                                        sarsoItem = sarsoItem,
+                                        oilItem = oilItem,
+                                        sarsoUsedKg = sarsoUsed,
+                                        oilProducedLtr = oilOut,
+                                        khaliProducedKg = khaliOut,
+                                        notes = notes
+                                    )
+                                },
+                                onQuickFillSarsoStock = { sarsoItem, addKg ->
+                                    viewModel.adjustStock(sarsoItem, addKg, null)
+                                },
+                                onOpenPurchaseSarso = {
+                                    viewModel.navigateTo(
+                                        AppDestination.BillingCounter(
+                                            preselectedCategory = com.example.data.StockCategory.SARSO,
+                                            initialIsPurchase = true
+                                        )
+                                    )
                                 },
                                 onBack = { viewModel.navigateBackToHome() }
                             )

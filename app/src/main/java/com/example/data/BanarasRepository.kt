@@ -113,6 +113,44 @@ class BanarasRepository(
         )
     }
 
+    fun observePurchases(userId: String): Flow<List<Purchase>> = flow {
+        require(userId.isNotBlank()) { "User ID must not be blank" }
+        val path = "users/$userId/purchases"
+        emitAll(
+            db.collection("users").document(userId).collection("purchases")
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.toObjects(
+                        Purchase::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    ).sortedByDescending { it.purchaseNumber }
+                }
+                .catch { error ->
+                    handleFlowError(error, OperationType.LIST, path, userId)
+                    throw error
+                }
+        )
+    }
+
+    fun observeMillBatches(userId: String): Flow<List<MillBatch>> = flow {
+        require(userId.isNotBlank()) { "User ID must not be blank" }
+        val path = "users/$userId/mill_batches"
+        emitAll(
+            db.collection("users").document(userId).collection("mill_batches")
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.toObjects(
+                        MillBatch::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    ).sortedByDescending { it.batchNumber }
+                }
+                .catch { error ->
+                    handleFlowError(error, OperationType.LIST, path, userId)
+                    throw error
+                }
+        )
+    }
+
     private fun handleFlowError(
         error: Throwable,
         operationType: OperationType,
@@ -138,6 +176,31 @@ class BanarasRepository(
             val userRef = db.collection("users").document(uid)
             val existingUser = userRef.get().await()
             if (existingUser.exists()) {
+                val existingStockSnapshot = userRef.collection("stock_items").get().await()
+                val existingIds = existingStockSnapshot.documents.map { it.id }.toSet()
+                val missingCats = StockCategory.entries.filter { it.docId !in existingIds }
+                if (missingCats.isNotEmpty()) {
+                    val backfillBatch = db.batch()
+                    missingCats.forEach { cat ->
+                        val stockRef = userRef.collection("stock_items").document(cat.docId)
+                        backfillBatch.set(
+                            stockRef,
+                            mapOf(
+                                "userId" to uid,
+                                "category" to cat.name,
+                                "titleHindi" to cat.titleHindi,
+                                "titleEnglish" to cat.titleEnglish,
+                                "unit" to cat.defaultUnit,
+                                "quantity" to cat.defaultQty,
+                                "ratePerUnit" to cat.defaultRate,
+                                "sortOrder" to cat.sortOrder,
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            )
+                        )
+                    }
+                    backfillBatch.commit().await()
+                }
                 return Result.success(Unit)
             }
 
@@ -256,7 +319,8 @@ class BanarasRepository(
         quantity: Double,
         totalAmount: Double,
         paidAmount: Double,
-        isPaid: Boolean
+        isPaid: Boolean,
+        itemSummaryOverride: String? = null
     ): Result<Unit> {
         val billPath = "users/$userId/bills"
         return try {
@@ -275,7 +339,8 @@ class BanarasRepository(
             val timeLabel = currentTimeLabel()
             val todayKey = currentDateKey()
             val formattedQty = formatQuantity(quantity)
-            val itemSummary = "$formattedQty ${stockItem.unit} ${stockItem.titleHindi}"
+            val itemSummary = itemSummaryOverride?.trim()?.takeIf { it.isNotEmpty() }
+                ?: "$formattedQty ${stockItem.unit} ${stockItem.titleHindi}"
 
             val userRef = db.collection("users").document(uid)
             val billRef = userRef.collection("bills").document(billDocId)
@@ -383,7 +448,201 @@ class BanarasRepository(
         }
     }
 
-    suspend fun addPartialPayment(userId: String, bill: Bill, additionalAmount: Double): Result<Unit> {
+    suspend fun createPurchase(
+        userId: String,
+        purchaseNumber: Long,
+        stockItem: StockItem,
+        supplierName: String,
+        supplierPhone: String,
+        quantity: Double,
+        ratePerUnit: Double,
+        totalAmount: Double,
+        paidAmount: Double,
+        isPaid: Boolean,
+        itemSummaryOverride: String? = null
+    ): Result<Unit> {
+        val purchasePath = "users/$userId/purchases"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "Signed-in user mismatch" }
+
+            val cleanSupplier = supplierName.trim().take(80)
+            require(cleanSupplier.isNotEmpty()) { "Supplier name is required" }
+            require(quantity > 0.0 && quantity <= 1_000_000.0) { "Invalid quantity" }
+            require(ratePerUnit >= 0.0 && ratePerUnit <= 1_000_000.0) { "Invalid rate" }
+            require(totalAmount >= 0.0 && totalAmount <= 100_000_000.0) { "Invalid total amount" }
+            val actualPaid = if (isPaid) totalAmount else paidAmount.coerceIn(0.0, totalAmount)
+            val status = if (isPaid || actualPaid >= totalAmount) BillStatus.PAID else BillStatus.PENDING
+
+            val safePurNum = purchaseNumber.coerceAtLeast(2001L)
+            val purchaseDocId = "pur_${safePurNum}_${System.currentTimeMillis()}"
+            val timeLabel = currentTimeLabel()
+            val todayKey = currentDateKey()
+            val formattedQty = formatQuantity(quantity)
+            val itemSummary = itemSummaryOverride?.trim()?.takeIf { it.isNotEmpty() }
+                ?: "$formattedQty ${stockItem.unit} ${stockItem.titleHindi}"
+
+            val userRef = db.collection("users").document(uid)
+            val purchaseRef = userRef.collection("purchases").document(purchaseDocId)
+            val stockRef = userRef.collection("stock_items").document(stockItem.id.ifBlank { stockItem.categoryEnum().docId })
+            val actRef = userRef.collection("activities").document("act_pur_${System.currentTimeMillis()}")
+
+            val newStockQty = (stockItem.quantity + quantity).coerceAtMost(10_000_000.0)
+
+            val purchasePayload = mutableMapOf<String, Any?>(
+                "userId" to uid,
+                "purchaseNumber" to safePurNum,
+                "supplierName" to cleanSupplier,
+                "supplierPhone" to supplierPhone.trim().take(20).takeIf { it.isNotEmpty() },
+                "itemCategory" to stockItem.category,
+                "itemSummary" to itemSummary.take(200),
+                "quantity" to quantity,
+                "ratePerUnit" to ratePerUnit,
+                "totalAmount" to totalAmount,
+                "paidAmount" to actualPaid,
+                "status" to status.name,
+                "purchaseDateKey" to todayKey,
+                "timeLabel" to timeLabel,
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            ).filterValues { it != null } as Map<String, Any>
+
+            val statusText = if (status == BillStatus.PAID) "Paid" else "Pending"
+            val actTitle = "खरीद #$safePurNum: $itemSummary - ₹${totalAmount.toLong()} ($statusText)".take(140)
+
+            val batch = db.batch()
+            batch.set(purchaseRef, purchasePayload)
+            batch.update(
+                stockRef,
+                mapOf(
+                    "quantity" to newStockQty,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.set(
+                actRef,
+                mapOf(
+                    "userId" to uid,
+                    "type" to ActivityType.PURCHASE_ADDED.name,
+                    "title" to actTitle,
+                    "timeLabel" to timeLabel,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, purchasePath)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun markPurchasePaid(userId: String, purchase: Purchase): Result<Unit> {
+        val docPath = "users/$userId/purchases/${purchase.id}"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "Signed-in user mismatch" }
+            require(purchase.id.isNotBlank()) { "Purchase ID must not be blank" }
+            require(purchase.statusEnum() == BillStatus.PENDING) { "Purchase is already paid" }
+
+            val userRef = db.collection("users").document(uid)
+            val purRef = userRef.collection("purchases").document(purchase.id)
+            val actRef = userRef.collection("activities").document("act_ppay_${System.currentTimeMillis()}")
+            val timeLabel = currentTimeLabel()
+
+            val batch = db.batch()
+            batch.update(
+                purRef,
+                mapOf(
+                    "status" to BillStatus.PAID.name,
+                    "paidAmount" to purchase.totalAmount,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.set(
+                actRef,
+                mapOf(
+                    "userId" to uid,
+                    "type" to ActivityType.PURCHASE_PAID.name,
+                    "title" to "खरीद भुगतान: #${purchase.purchaseNumber} - ₹${purchase.totalAmount.toLong()} (${purchase.supplierName})".take(140),
+                    "timeLabel" to timeLabel,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun packPetiFromPackets(
+        userId: String,
+        packetItem: StockItem,
+        petiItem: StockItem,
+        petiCount: Long,
+        petiSize: Long
+    ): Result<Unit> {
+        val docPath = "users/$userId/stock_items/peti"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "Signed-in user mismatch" }
+            require(petiCount > 0L) { "Peti count must be positive" }
+            val packetsNeeded = (petiCount * petiSize).toDouble()
+            require(packetItem.quantity >= packetsNeeded) { "पर्याप्त पैकेट उपलब्ध नहीं हैं" }
+
+            val userRef = db.collection("users").document(uid)
+            val packetRef = userRef.collection("stock_items").document(packetItem.id.ifBlank { StockCategory.PACKET.docId })
+            val petiRef = userRef.collection("stock_items").document(petiItem.id.ifBlank { StockCategory.PETI.docId })
+            val actRef = userRef.collection("activities").document("act_pack_${System.currentTimeMillis()}")
+            val timeLabel = currentTimeLabel()
+
+            val batch = db.batch()
+            batch.update(
+                packetRef,
+                mapOf(
+                    "quantity" to (packetItem.quantity - packetsNeeded).coerceAtLeast(0.0),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.update(
+                petiRef,
+                mapOf(
+                    "quantity" to (petiItem.quantity + petiCount.toDouble()).coerceAtMost(10_000_000.0),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.set(
+                actRef,
+                mapOf(
+                    "userId" to uid,
+                    "type" to ActivityType.STOCK_ADDED.name,
+                    "title" to "पैकिंग: $petiCount पेटी (${packetsNeeded.toLong()} पैकेट से)".take(140),
+                    "timeLabel" to timeLabel,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun addPartialPayment(
+        userId: String,
+        bill: Bill,
+        additionalAmount: Double,
+        paymentMode: String = "Cash"
+    ): Result<Unit> {
         val docPath = "users/$userId/bills/${bill.id}"
         return try {
             val uid = requireUserId()
@@ -393,8 +652,9 @@ class BanarasRepository(
             require(additionalAmount > 0.0) { "Payment amount must be positive" }
 
             val newPaid = (bill.paidAmount + additionalAmount).coerceAtMost(bill.totalAmount)
-            val isFullyPaid = newPaid >= bill.totalAmount
+            val isFullyPaid = newPaid >= bill.totalAmount - 0.001
             val timeLabel = currentTimeLabel()
+            val modeClean = paymentMode.ifBlank { "Cash" }
 
             val userRef = db.collection("users").document(uid)
             val billRef = userRef.collection("bills").document(bill.id)
@@ -420,7 +680,7 @@ class BanarasRepository(
                 mapOf(
                     "userId" to uid,
                     "type" to ActivityType.PAYMENT_RECEIVED.name,
-                    "title" to "Payment ₹${additionalAmount.toLong()} for Bill #${bill.billNumber}".take(140),
+                    "title" to "जमा ₹${additionalAmount.toLong()} ($modeClean) • Bill #${bill.billNumber} (${bill.customerName})".take(140),
                     "timeLabel" to timeLabel,
                     "createdAt" to FieldValue.serverTimestamp()
                 )
@@ -528,6 +788,85 @@ class BanarasRepository(
         }
     }
 
+    suspend fun recordMillBatch(
+        userId: String,
+        batchNumber: Long,
+        sarsoItem: StockItem,
+        oilItem: StockItem,
+        sarsoUsedKg: Double,
+        oilProducedLtr: Double,
+        khaliProducedKg: Double,
+        notes: String
+    ): Result<Unit> {
+        val batchDocId = "batch_${batchNumber}_${System.currentTimeMillis()}"
+        val docPath = "users/$userId/mill_batches/$batchDocId"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "Signed-in user mismatch" }
+            require(sarsoUsedKg > 0.0) { "Sarso consumed must be positive" }
+            require(oilProducedLtr >= 0.0 && khaliProducedKg >= 0.0) { "Yield values cannot be negative" }
+
+            val sarsoDocId = sarsoItem.id.ifBlank { StockCategory.SARSO.docId }
+            val oilDocId = oilItem.id.ifBlank { StockCategory.OIL.docId }
+            val cleanNotes = notes.trim().take(140).takeIf { it.isNotEmpty() }
+            val dateKey = currentDateKey()
+            val timeLabel = currentTimeLabel()
+
+            val userRef = db.collection("users").document(uid)
+            val batchRef = userRef.collection("mill_batches").document(batchDocId)
+            val sarsoRef = userRef.collection("stock_items").document(sarsoDocId)
+            val oilRef = userRef.collection("stock_items").document(oilDocId)
+            val actRef = userRef.collection("activities").document("act_mill_${System.currentTimeMillis()}")
+
+            val batchPayload = mapOf(
+                "userId" to uid,
+                "batchNumber" to batchNumber.coerceIn(1L, 10_000_000L),
+                "sarsoUsedKg" to sarsoUsedKg.coerceIn(0.01, 1_000_000.0),
+                "oilProducedLtr" to oilProducedLtr.coerceIn(0.0, 1_000_000.0),
+                "khaliProducedKg" to khaliProducedKg.coerceIn(0.0, 1_000_000.0),
+                "notes" to cleanNotes,
+                "batchDateKey" to dateKey,
+                "timeLabel" to timeLabel,
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            ).filterValues { it != null }
+
+            val batch = db.batch()
+            batch.set(batchRef, batchPayload)
+            batch.update(
+                sarsoRef,
+                mapOf(
+                    "quantity" to (sarsoItem.quantity - sarsoUsedKg).coerceIn(0.0, 10_000_000.0),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.update(
+                oilRef,
+                mapOf(
+                    "quantity" to (oilItem.quantity + oilProducedLtr).coerceIn(0.0, 10_000_000.0),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.set(
+                actRef,
+                mapOf(
+                    "userId" to uid,
+                    "type" to ActivityType.MILL_BATCH.name,
+                    "title" to "पिराई #$batchNumber: ${formatQuantity(sarsoUsedKg)}Kg सरसों -> ${formatQuantity(oilProducedLtr)}Ltr तेल, ${formatQuantity(khaliProducedKg)}Kg खली".take(140),
+                    "timeLabel" to timeLabel,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, docPath)
+            Result.failure(e)
+        }
+    }
+
     companion object {
         fun currentDateKey(): String =
             SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
@@ -539,10 +878,12 @@ class BanarasRepository(
             SimpleDateFormat("hh:mm a", Locale.ENGLISH).format(Date())
 
         fun formatQuantity(qty: Double): String {
-            return if (qty % 1.0 == 0.0) {
-                String.format(Locale.US, "%,d", qty.toLong())
-            } else {
-                String.format(Locale.US, "%,.1f", qty)
+            val rounded2 = kotlin.math.round(qty * 100.0) / 100.0
+            return when {
+                rounded2 % 1.0 == 0.0 -> String.format(Locale.US, "%,d", rounded2.toLong())
+                kotlin.math.abs((rounded2 * 10.0) - kotlin.math.round(rounded2 * 10.0)) < 0.001 ->
+                    String.format(Locale.US, "%,.1f", rounded2)
+                else -> String.format(Locale.US, "%,.2f", rounded2)
             }
         }
     }

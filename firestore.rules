@@ -37,7 +37,7 @@ service cloud.firestore {
     }
 
     function isValidStockCategory(category) {
-      return category in ['SARSO', 'OIL', 'PACKET', 'JAR_5L', 'JAR_5KG', 'PETI'];
+      return category in ['SARSO', 'OIL', 'PACKET', 'HALF_LTR', 'JAR_5L', 'JAR_5KG', 'PETI'];
     }
 
     function isValidStockItem(data, userId) {
@@ -54,7 +54,7 @@ service cloud.firestore {
     }
 
     function isValidBillCategory(category) {
-      return category in ['SARSO', 'OIL', 'PACKET', 'JAR_5L', 'JAR_5KG', 'PETI', 'MIXED'];
+      return category in ['SARSO', 'OIL', 'PACKET', 'HALF_LTR', 'JAR_5L', 'JAR_5KG', 'PETI', 'MIXED'];
     }
 
     function isValidBillStatus(status) {
@@ -79,7 +79,7 @@ service cloud.firestore {
     }
 
     function isValidActivityType(type) {
-      return type in ['BILL_PAID', 'BILL_PENDING', 'STOCK_ADDED', 'PAYMENT_RECEIVED'];
+      return type in ['BILL_PAID', 'BILL_PENDING', 'STOCK_ADDED', 'PAYMENT_RECEIVED', 'PURCHASE_ADDED', 'PURCHASE_PAID', 'MILL_BATCH'];
     }
 
     function isValidActivityLog(data, userId) {
@@ -88,6 +88,37 @@ service cloud.firestore {
              data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
              data.timeLabel is string && data.timeLabel.size() >= 1 && data.timeLabel.size() <= 20 &&
              data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidMillBatch(data, userId) {
+      return data.userId == userId &&
+             data.batchNumber is int && data.batchNumber >= 1 && data.batchNumber <= 10000000 &&
+             (data.sarsoUsedKg is int || data.sarsoUsedKg is float) && data.sarsoUsedKg > 0 && data.sarsoUsedKg <= 1000000 &&
+             (data.oilProducedLtr is int || data.oilProducedLtr is float) && data.oilProducedLtr >= 0 && data.oilProducedLtr <= 1000000 &&
+             (data.khaliProducedKg is int || data.khaliProducedKg is float) && data.khaliProducedKg >= 0 && data.khaliProducedKg <= 1000000 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 140)) &&
+             data.batchDateKey is string && data.batchDateKey.size() == 10 &&
+             data.timeLabel is string && data.timeLabel.size() >= 1 && data.timeLabel.size() <= 20 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPurchase(data, userId) {
+      return data.userId == userId &&
+             data.purchaseNumber is int && data.purchaseNumber >= 1 && data.purchaseNumber <= 10000000 &&
+             data.supplierName is string && data.supplierName.size() >= 1 && data.supplierName.size() <= 80 &&
+             (!('supplierPhone' in data) || (data.supplierPhone is string && data.supplierPhone.size() <= 20)) &&
+             isValidBillCategory(data.itemCategory) &&
+             data.itemSummary is string && data.itemSummary.size() >= 1 && data.itemSummary.size() <= 200 &&
+             (data.quantity is int || data.quantity is float) && data.quantity >= 0 && data.quantity <= 1000000 &&
+             (data.ratePerUnit is int || data.ratePerUnit is float) && data.ratePerUnit >= 0 && data.ratePerUnit <= 1000000 &&
+             (data.totalAmount is int || data.totalAmount is float) && data.totalAmount >= 0 && data.totalAmount <= 100000000 &&
+             (data.paidAmount is int || data.paidAmount is float) && data.paidAmount >= 0 && data.paidAmount <= data.totalAmount &&
+             isValidBillStatus(data.status) &&
+             data.purchaseDateKey is string && data.purchaseDateKey.size() == 10 &&
+             data.timeLabel is string && data.timeLabel.size() >= 1 && data.timeLabel.size() <= 20 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
     match /users/{userId} {
@@ -176,6 +207,53 @@ service cloud.firestore {
 
         allow update: if false;
         allow delete: if isOwner(userId) && isValidId(activityId);
+      }
+
+      match /purchases/{purchaseId} {
+        allow get: if isOwner(userId) && isValidId(purchaseId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(purchaseId) &&
+                         incoming().keys().hasAll(['userId', 'purchaseNumber', 'supplierName', 'itemCategory', 'itemSummary', 'quantity', 'ratePerUnit', 'totalAmount', 'paidAmount', 'status', 'purchaseDateKey', 'timeLabel', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'purchaseNumber', 'supplierName', 'supplierPhone', 'itemCategory', 'itemSummary', 'quantity', 'ratePerUnit', 'totalAmount', 'paidAmount', 'status', 'purchaseDateKey', 'timeLabel', 'createdAt', 'updatedAt']) &&
+                         isValidPurchase(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(purchaseId) &&
+                         isValidPurchase(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().purchaseNumber == existing().purchaseNumber &&
+                         incoming().createdAt == existing().createdAt &&
+                         existing().status == 'PENDING' &&
+                         (
+                           (
+                             incoming().status == 'PAID' &&
+                             incoming().paidAmount == existing().totalAmount &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paidAmount', 'updatedAt'])
+                           ) ||
+                           (
+                             incoming().status == 'PENDING' &&
+                             incoming().paidAmount >= existing().paidAmount &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'updatedAt'])
+                           )
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(purchaseId);
+      }
+
+      match /mill_batches/{batchId} {
+        allow get: if isOwner(userId) && isValidId(batchId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(batchId) &&
+                         incoming().keys().hasAll(['userId', 'batchNumber', 'sarsoUsedKg', 'oilProducedLtr', 'khaliProducedKg', 'batchDateKey', 'timeLabel', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'batchNumber', 'sarsoUsedKg', 'oilProducedLtr', 'khaliProducedKg', 'notes', 'batchDateKey', 'timeLabel', 'createdAt', 'updatedAt']) &&
+                         isValidMillBatch(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(batchId);
       }
     }
   }

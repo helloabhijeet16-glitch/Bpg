@@ -2,53 +2,58 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Primary Brand Palette - Banaras Pure Gold
-val ForestDeep = Color(0xFF0A3419)
-val ForestDark = Color(0xFF0E4521)
-val ForestMid = Color(0xFF19662C)
-val ForestBright = Color(0xFF287F33)
+// Primary Brand Palette - Banaras Pure Gold (Soft Mustard Yellow, Warm Orange & Gentle Coral Red)
+val ForestDeep = Color(0xFF9C3415)      // Warm Terracotta-Saffron for TopBar & BottomNav
+val ForestDark = Color(0xFFC2491D)      // Soft Burnt Coral-Orange for Primary Buttons & Borders
+val ForestMid = Color(0xFFE06D2B)       // Warm Saffron-Orange for Section Headers
+val ForestBright = Color(0xFFFFC947)    // Sunny Mustard Yellow Glow
 
-val GoldCrown = Color(0xFFF6C644)
-val GoldAmber = Color(0xFFE7A214)
-val GoldBorder = Color(0xFFD9AE48)
+val GoldCrown = Color(0xFFFFE066)       // Bright Mustard Yellow
+val GoldAmber = Color(0xFFF6AE2D)       // Warm Golden Mustard Oil
+val GoldBorder = Color(0xFFE8A838)      // Soft Amber Border
 
-val CreamSurface = Color(0xFFFFFBF0)
-val CreamWarm = Color(0xFFFDF2D3)
-val CreamHeader = Color(0xFFFFF8E4)
-val MintCream = Color(0xFFF6FAEE)
+val CreamSurface = Color(0xFFFFFCF2)    // Soft Warm Ivory Cream
+val CreamWarm = Color(0xFFFFF2C6)       // Soft Light Yellow Card Surface
+val CreamHeader = Color(0xFFFFF7DA)     // Soft Butter-Yellow Strip
+val MintCream = Color(0xFFFFF4CC)       // Pale Mustard Cream (Stock Summary Grid)
 
-val DarkGreenText = Color(0xFF10381A)
-val CharcoalText = Color(0xFF1D241E)
-val SubtextOlive = Color(0xFF4B6043)
+val DarkGreenText = Color(0xFF7A2814)   // Warm Terracotta-Maroon Headings
+val CharcoalText = Color(0xFF331D15)    // Warm Deep Cocoa Text
+val SubtextOlive = Color(0xFF8A5432)    // Warm Golden-Bronze Subtext
 
-val OnlineGreen = Color(0xFF1B6E2D)
-val PaidGreen = Color(0xFF218838)
-val PendingAmber = Color(0xFFE68A00)
-val DangerRed = Color(0xFFD32F2F)
+val OnlineGreen = Color(0xFFE06D2B)     // Warm Saffron-Orange Pill
+val PaidGreen = Color(0xFFD97706)       // Rich Mustard-Amber for Paid / Add Stock
+val PendingAmber = Color(0xFFD84B28)    // Soft Coral-Red for Pending
+val DangerRed = Color(0xFFC64738)       // Gentle Terracotta-Red for Due Amounts
 
-// 6 Dashboard Card Gradients
-val BillingCardTop = Color(0xFFFFF2AD)
-val BillingCardBottom = Color(0xFFF3B32A)
+// Soft Screen Backdrop Stops (Light Yellow -> Soft Orange -> Light Coral Red)
+val ScreenBgYellow = Color(0xFFFFDF78)
+val ScreenBgOrange = Color(0xFFFFAE52)
+val ScreenBgSoftRed = Color(0xFFEA7658)
 
-val PendingCardTop = Color(0xFFFFD8D8)
-val PendingCardBottom = Color(0xFFEE707B)
+// 6 Dashboard Card Gradients (Gentle Pastel Yellow, Soft Orange & Light Red)
+val BillingCardTop = Color(0xFFFFF6BD)
+val BillingCardBottom = Color(0xFFF8CA4D)
 
-val SarsoCardTop = Color(0xFFEAF7B8)
-val SarsoCardBottom = Color(0xFF8CC34B)
+val PendingCardTop = Color(0xFFFFE2DC)
+val PendingCardBottom = Color(0xFFF28B7D)
 
-val OilCardTop = Color(0xFFFFF4BD)
-val OilCardBottom = Color(0xFFF7BB28)
+val SarsoCardTop = Color(0xFFFFF9B8)
+val SarsoCardBottom = Color(0xFFFFD54F)
 
-val PacketCardTop = Color(0xFFEED7FF)
-val PacketCardBottom = Color(0xFFB56CE8)
+val OilCardTop = Color(0xFFFFECC4)
+val OilCardBottom = Color(0xFFFFB44C)
 
-val JarCardTop = Color(0xFFDDF2FF)
-val JarCardBottom = Color(0xFF63B3EC)
+val PacketCardTop = Color(0xFFFFF1B8)
+val PacketCardBottom = Color(0xFFF6BE44)
 
-// Chart Bar Colors
-val ChartViolet = Color(0xFF7B3FE4)
-val ChartRed = Color(0xFFE53935)
-val ChartOrange = Color(0xFFFB8C00)
-val ChartGold = Color(0xFFFDD835)
-val ChartGreen = Color(0xFF43A047)
-val ChartBlue = Color(0xFF1E88E5)
+val JarCardTop = Color(0xFFFFE0CE)
+val JarCardBottom = Color(0xFFF08D69)
+
+// Chart Bar Colors (Soft Yellow -> Warm Orange -> Light Coral Red)
+val ChartViolet = Color(0xFFFFE57F)
+val ChartRed = Color(0xFFFFCA28)
+val ChartOrange = Color(0xFFFFA726)
+val ChartGold = Color(0xFFFB8C00)
+val ChartGreen = Color(0xFFFF7043)
+val ChartBlue = Color(0xFFE65A48)

@@ -3,13 +3,13 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,10 +25,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -51,6 +53,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -63,10 +66,12 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.BanarasRepository
 import com.example.data.BillStatus
+import com.example.data.Purchase
 import com.example.data.StockCategory
 import com.example.data.StockItem
 import com.example.ui.DashboardData
 import com.example.ui.components.ActivityRow
+import com.example.ui.components.MustardOilTexturedBackground
 import com.example.ui.components.RisingSalesBarChart
 import com.example.ui.theme.CharcoalText
 import com.example.ui.theme.CreamSurface
@@ -80,6 +85,9 @@ import com.example.ui.theme.GoldBorder
 import com.example.ui.theme.GoldCrown
 import com.example.ui.theme.PaidGreen
 import com.example.ui.theme.PendingAmber
+import com.example.ui.theme.ScreenBgOrange
+import com.example.ui.theme.ScreenBgSoftRed
+import com.example.ui.theme.ScreenBgYellow
 import com.example.ui.theme.SubtextOlive
 
 @Composable
@@ -88,6 +96,8 @@ fun StockManagementScreen(
     initialCategory: StockCategory?,
     isMutating: Boolean,
     onAdjustStock: (StockItem, Double, Double?) -> Unit,
+    onPackPeti: (packetItem: StockItem, petiItem: StockItem, petiCount: Long, petiSize: Long) -> Unit,
+    onOpenPurchaseEntry: (StockCategory) -> Unit,
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -97,24 +107,25 @@ fun StockManagementScreen(
     var adjustModeIsAdd by remember { mutableStateOf(true) }
     var adjustQtyText by remember { mutableStateOf("") }
     var editRateText by remember { mutableStateOf("") }
+    var showPackPetiDialog by remember { mutableStateOf(false) }
+    var packPetiCountText by remember { mutableStateOf("1") }
 
     val items = data.stockItems
+    val packetItem = items.firstOrNull { it.categoryEnum() == StockCategory.PACKET }
+    val petiItem = items.firstOrNull { it.categoryEnum() == StockCategory.PETI }
     val filteredItems = if (selectedFilter == null) {
         items
     } else {
         items.filter { it.categoryEnum() == selectedFilter }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(ForestDeep, ForestDark)))
-    ) {
-        SubScreenTopBar(
-            title = selectedFilter?.let { "${it.titleEnglish} • ${it.titleHindi}" } ?: "Stock Summary • कुल स्टॉक",
-            subtitle = "लाइव इन्वेंटरी प्रबंधन",
-            onBack = onBack
-        )
+    MustardOilTexturedBackground {
+        Column(modifier = Modifier.fillMaxSize()) {
+            SubScreenTopBar(
+                title = selectedFilter?.let { "${it.titleEnglish} • ${it.titleHindi}" } ?: "Stock Summary • कुल स्टॉक",
+                subtitle = "लाइव इन्वेंटरी, पैकिंग व खरीद प्रबंधन",
+                onBack = onBack
+            )
 
         Column(
             modifier = Modifier
@@ -153,6 +164,45 @@ fun StockManagementScreen(
                 }
             }
 
+            // Quick action row for Purchase Entry & Pack Peti
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = { onOpenPurchaseEntry(selectedFilter ?: StockCategory.SARSO) },
+                    enabled = !isMutating,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("stock_open_purchase_button"),
+                    colors = ButtonDefaults.buttonColors(containerColor = GoldCrown, contentColor = DarkGreenText)
+                ) {
+                    Icon(Icons.Default.ShoppingBag, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("खरीद दर्ज करें", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+
+                if (packetItem != null && petiItem != null) {
+                    Button(
+                        onClick = {
+                            packPetiCountText = "1"
+                            showPackPetiDialog = true
+                        },
+                        enabled = !isMutating,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("pack_peti_button"),
+                        colors = ButtonDefaults.buttonColors(containerColor = CreamWarm, contentColor = DarkGreenText)
+                    ) {
+                        Icon(Icons.Default.Inventory2, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("पैकेट से पेटी बनाएं", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize()
@@ -160,12 +210,13 @@ fun StockManagementScreen(
                 items(filteredItems, key = { it.id.ifBlank { it.category } }) { item ->
                     val cat = item.categoryEnum()
                     val imgRes = when (cat) {
-                        StockCategory.SARSO -> R.drawable.img_sum_sarso
-                        StockCategory.OIL -> R.drawable.img_sum_oil
-                        StockCategory.PACKET -> R.drawable.img_sum_packet
-                        StockCategory.JAR_5L -> R.drawable.img_sum_jar5l
-                        StockCategory.JAR_5KG -> R.drawable.img_sum_jar5kg
-                        StockCategory.PETI -> R.drawable.img_sum_peti
+                        StockCategory.SARSO -> R.drawable.img_real_sarso
+                        StockCategory.OIL -> R.drawable.img_real_oil
+                        StockCategory.PACKET -> R.drawable.img_real_packet
+                        StockCategory.HALF_LTR -> R.drawable.img_real_packet
+                        StockCategory.JAR_5L -> R.drawable.img_real_jar
+                        StockCategory.JAR_5KG -> R.drawable.img_real_jar
+                        StockCategory.PETI -> R.drawable.img_real_peti
                     }
                     val totalValue = item.quantity * item.ratePerUnit
 
@@ -184,7 +235,11 @@ fun StockManagementScreen(
                                     painter = painterResource(id = imgRes),
                                     contentDescription = item.titleEnglish,
                                     contentScale = ContentScale.Fit,
-                                    modifier = Modifier.size(width = 64.dp, height = 44.dp)
+                                    modifier = Modifier
+                                        .size(width = 64.dp, height = 64.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(CreamWarm)
+                                        .padding(2.dp)
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
@@ -199,6 +254,13 @@ fun StockManagementScreen(
                                         style = MaterialTheme.typography.bodySmall,
                                         color = SubtextOlive
                                     )
+                                    if (cat == StockCategory.PETI) {
+                                        Text(
+                                            text = "1 पेटी = ${data.profile.petiSize} पैकेट",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = DarkGreenText
+                                        )
+                                    }
                                 }
                                 Text(
                                     text = "${BanarasRepository.formatQuantity(item.quantity)} ${item.unit}",
@@ -253,6 +315,7 @@ fun StockManagementScreen(
                 }
             }
         }
+        }
     }
 
     editingItem?.let { item ->
@@ -306,11 +369,68 @@ fun StockManagementScreen(
             }
         )
     }
+
+    if (showPackPetiDialog && packetItem != null && petiItem != null) {
+        val petiCount = packPetiCountText.toLongOrNull() ?: 0L
+        val neededPackets = petiCount * data.profile.petiSize
+        val hasEnoughPackets = petiCount > 0L && packetItem.quantity >= neededPackets.toDouble()
+
+        AlertDialog(
+            onDismissRequest = { showPackPetiDialog = false },
+            title = { Text("पैकेट से पेटी बनाएं") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("उपलब्ध पैकेट: ${BanarasRepository.formatQuantity(packetItem.quantity)} Pcs")
+                    Text("1 पेटी = ${data.profile.petiSize} पैकेट")
+                    OutlinedTextField(
+                        value = packPetiCountText,
+                        onValueChange = { packPetiCountText = it.filter { ch -> ch.isDigit() }.take(4) },
+                        label = { Text("कितनी पेटी बनानी है?") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                    if (petiCount > 0L) {
+                        Text(
+                            text = if (hasEnoughPackets) {
+                                "खर्च होंगे: $neededPackets पैकेट • बनेंगी: $petiCount पेटी"
+                            } else {
+                                "पर्याप्त पैकेट नहीं हैं (चाहिए: $neededPackets)"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (hasEnoughPackets) PaidGreen else DangerRed
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (hasEnoughPackets) {
+                            onPackPeti(packetItem, petiItem, petiCount, data.profile.petiSize)
+                            showPackPetiDialog = false
+                        }
+                    },
+                    enabled = hasEnoughPackets && !isMutating
+                ) {
+                    Text("पेटी पैक करें")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPackPetiDialog = false }) {
+                    Text("रद्द करें")
+                }
+            }
+        )
+    }
 }
 
 @Composable
 fun ReportsScreen(
     data: DashboardData,
+    isMutating: Boolean,
+    onMarkPurchasePaid: (Purchase) -> Unit,
+    onOpenPurchaseEntry: () -> Unit,
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -318,18 +438,20 @@ fun ReportsScreen(
     val totalRevenue = data.bills.sumOf { it.totalAmount }
     val totalCollected = data.bills.sumOf { it.paidAmount }
     val totalPending = data.bills.sumOf { it.remainingAmount() }
+
+    val totalPurchaseValue = data.purchases.sumOf { it.totalAmount }
+    val totalPurchasePaid = data.purchases.sumOf { it.paidAmount }
+    val totalPurchaseDue = data.purchases.sumOf { it.remainingAmount() }
+
     val totalInventoryValue = data.stockItems.sumOf { it.quantity * it.ratePerUnit }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(ForestDeep, ForestDark)))
-    ) {
-        SubScreenTopBar(
-            title = "Sales & Stock Reports • रिपोर्ट",
-            subtitle = data.profile.companyName,
-            onBack = onBack
-        )
+    MustardOilTexturedBackground {
+        Column(modifier = Modifier.fillMaxSize()) {
+            SubScreenTopBar(
+                title = "Sales & Purchase Reports • रिपोर्ट",
+                subtitle = data.profile.companyName,
+                onBack = onBack
+            )
 
         Column(
             modifier = Modifier
@@ -349,17 +471,122 @@ fun ReportsScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("आज की बिक्री और कुल कारोबार", style = MaterialTheme.typography.titleMedium, color = DarkGreenText)
+                    Text("खरीद व बिक्री रिपोर्ट (Sales & Purchases)", style = MaterialTheme.typography.titleMedium, color = DarkGreenText)
                     RisingSalesBarChart(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(120.dp)
+                            .height(110.dp)
                     )
                     HorizontalDivider(color = GoldBorder.copy(alpha = 0.4f))
-                    ReportStatRow("आज के बिल", "${data.todaySales.totalBills}")
-                    ReportStatRow("कुल बिक्री (सभी बिल)", "₹ ${BanarasRepository.formatQuantity(totalRevenue)}")
+                    ReportStatRow("आज के बिक्री बिल", "${data.todaySales.totalBills}")
+                    ReportStatRow("कुल बिक्री (Sales)", "₹ ${BanarasRepository.formatQuantity(totalRevenue)}")
                     ReportStatRow("कुल प्राप्त भुगतान", "₹ ${BanarasRepository.formatQuantity(totalCollected)}", PaidGreen)
-                    ReportStatRow("कुल बकाया राशि", "₹ ${BanarasRepository.formatQuantity(totalPending)}", PendingAmber)
+                    ReportStatRow("कुल बिक्री बकाया", "₹ ${BanarasRepository.formatQuantity(totalPending)}", PendingAmber)
+                    HorizontalDivider(color = GoldBorder.copy(alpha = 0.4f))
+                    ReportStatRow("कुल खरीद (Purchases)", "₹ ${BanarasRepository.formatQuantity(totalPurchaseValue)}")
+                    ReportStatRow("खरीद भुगतान जमा", "₹ ${BanarasRepository.formatQuantity(totalPurchasePaid)}", PaidGreen)
+                    ReportStatRow("खरीद बाकी देनदारी", "₹ ${BanarasRepository.formatQuantity(totalPurchaseDue)}", DangerRed)
+                }
+            }
+
+            // Recent Purchases list + quick entry button
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = CreamSurface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("खरीद खाता (Purchase Ledger)", style = MaterialTheme.typography.titleMedium, color = DarkGreenText)
+                        Button(
+                            onClick = onOpenPurchaseEntry,
+                            modifier = Modifier.height(48.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = ForestDark, contentColor = GoldCrown)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("नई खरीद", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    if (data.purchases.isEmpty()) {
+                        Text(
+                            text = "अभी कोई खरीद दर्ज नहीं है। ऊपर 'नई खरीद' दबाकर सरसों, तेल या पैकेट खरीद जोड़ें।",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SubtextOlive
+                        )
+                    } else {
+                        data.purchases.take(15).forEachIndexed { idx, purchase ->
+                            val isPending = purchase.statusEnum() == BillStatus.PENDING
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "#${purchase.purchaseNumber} • ${purchase.supplierName}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = DarkGreenText,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = "₹${BanarasRepository.formatQuantity(purchase.totalAmount)}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = CharcoalText
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${purchase.itemSummary} • ${purchase.purchaseDateKey}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = SubtextOlive
+                                    )
+                                    if (isPending) {
+                                        Text(
+                                            text = "बाकी: ₹${BanarasRepository.formatQuantity(purchase.remainingAmount())}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = DangerRed
+                                        )
+                                    } else {
+                                        Text(
+                                            text = "Paid",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = PaidGreen
+                                        )
+                                    }
+                                }
+                                if (isPending) {
+                                    Button(
+                                        onClick = { onMarkPurchasePaid(purchase) },
+                                        enabled = !isMutating,
+                                        modifier = Modifier.height(48.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = PaidGreen, contentColor = Color.White)
+                                    ) {
+                                        Icon(Icons.Default.Payments, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("खरीद भुगतान पूरा करें", fontSize = 12.sp)
+                                    }
+                                }
+                                if (idx < data.purchases.take(15).lastIndex) {
+                                    HorizontalDivider(color = GoldBorder.copy(alpha = 0.35f))
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -387,6 +614,32 @@ fun ReportsScreen(
                     }
                 }
             }
+
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = CreamSurface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "कच्ची घानी उत्पादन व फ़िल्ट्रेशन प्रक्रिया",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = DarkGreenText
+                    )
+                    Image(
+                        painter = painterResource(id = R.drawable.img_oil_process),
+                        contentDescription = "Banaras Pure Gold Triple Expelling and Double Filtration Process",
+                        contentScale = ContentScale.FillWidth,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(960f / 904f)
+                            .clip(RoundedCornerShape(12.dp))
+                    )
+                }
+            }
+        }
         }
     }
 }
@@ -423,16 +676,13 @@ fun AccountsScreen(
             .sortedByDescending { it.third }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(ForestDeep, ForestDark)))
-    ) {
-        SubScreenTopBar(
-            title = "Accounts & Khata • खाता बही",
-            subtitle = userEmail ?: data.profile.companyName,
-            onBack = onBack
-        )
+    MustardOilTexturedBackground {
+        Column(modifier = Modifier.fillMaxSize()) {
+            SubScreenTopBar(
+                title = "Accounts & Khata • खाता बही",
+                subtitle = userEmail ?: data.profile.companyName,
+                onBack = onBack
+            )
 
         LazyColumn(
             modifier = Modifier
@@ -512,6 +762,7 @@ fun AccountsScreen(
                 }
             }
         }
+        }
     }
 }
 
@@ -529,16 +780,13 @@ fun SettingsScreen(
     var location by remember(data.profile.location) { mutableStateOf(data.profile.location) }
     var petiSizeText by remember(data.profile.petiSize) { mutableStateOf(data.profile.petiSize.toString()) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(ForestDeep, ForestDark)))
-    ) {
-        SubScreenTopBar(
-            title = "Settings • सेटिंग्स",
-            subtitle = "कंपनी व पैकेजिंग सेटिंग्स",
-            onBack = onBack
-        )
+    MustardOilTexturedBackground {
+        Column(modifier = Modifier.fillMaxSize()) {
+            SubScreenTopBar(
+                title = "Settings • सेटिंग्स",
+                subtitle = "कंपनी व पैकेजिंग सेटिंग्स",
+                onBack = onBack
+            )
 
         Column(
             modifier = Modifier
@@ -621,6 +869,7 @@ fun SettingsScreen(
                 }
             }
         }
+        }
     }
 }
 
@@ -631,16 +880,13 @@ fun AllActivityScreen(
 ) {
     BackHandler(onBack = onBack)
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(ForestDeep, ForestDark)))
-    ) {
-        SubScreenTopBar(
-            title = "Recent Activity • सभी गतिविधियां",
-            subtitle = "${data.activities.size} प्रविष्टियां",
-            onBack = onBack
-        )
+    MustardOilTexturedBackground {
+        Column(modifier = Modifier.fillMaxSize()) {
+            SubScreenTopBar(
+                title = "Recent Activity • सभी गतिविधियां",
+                subtitle = "${data.activities.size} प्रविष्टियां",
+                onBack = onBack
+            )
 
         LazyColumn(
             modifier = Modifier
@@ -661,6 +907,7 @@ fun AllActivityScreen(
                     }
                 }
             }
+        }
         }
     }
 }

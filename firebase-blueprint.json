@@ -57,7 +57,7 @@
         },
         "category": {
           "type": "string",
-          "enum": ["SARSO", "OIL", "PACKET", "JAR_5L", "JAR_5KG", "PETI"],
+          "enum": ["SARSO", "OIL", "PACKET", "HALF_LTR", "JAR_5L", "JAR_5KG", "PETI"],
           "description": "Fixed inventory SKU category."
         },
         "titleHindi": {
@@ -131,7 +131,7 @@
         },
         "itemCategory": {
           "type": "string",
-          "enum": ["SARSO", "OIL", "PACKET", "JAR_5L", "JAR_5KG", "PETI", "MIXED"],
+          "enum": ["SARSO", "OIL", "PACKET", "HALF_LTR", "JAR_5L", "JAR_5KG", "PETI", "MIXED"],
           "description": "Primary product category sold."
         },
         "itemSummary": {
@@ -201,7 +201,7 @@
         },
         "type": {
           "type": "string",
-          "enum": ["BILL_PAID", "BILL_PENDING", "STOCK_ADDED", "PAYMENT_RECEIVED"],
+          "enum": ["BILL_PAID", "BILL_PENDING", "STOCK_ADDED", "PAYMENT_RECEIVED", "PURCHASE_ADDED", "PURCHASE_PAID", "MILL_BATCH"],
           "description": "Activity event type."
         },
         "title": {
@@ -225,6 +225,153 @@
         "timeLabel",
         "createdAt"
       ]
+    },
+    "Purchase": {
+      "title": "Purchase",
+      "description": "Stock purchase entry (खरीद) from supplier or farmer.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "purchaseNumber": {
+          "type": "integer",
+          "description": "Sequential purchase voucher number."
+        },
+        "supplierName": {
+          "type": "string",
+          "description": "Supplier or farmer name."
+        },
+        "supplierPhone": {
+          "type": "string",
+          "description": "Optional supplier phone number."
+        },
+        "itemCategory": {
+          "type": "string",
+          "enum": ["SARSO", "OIL", "PACKET", "HALF_LTR", "JAR_5L", "JAR_5KG", "PETI", "MIXED"],
+          "description": "Product category purchased."
+        },
+        "itemSummary": {
+          "type": "string",
+          "description": "Purchase line item summary."
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Purchased quantity added to stock."
+        },
+        "ratePerUnit": {
+          "type": "number",
+          "description": "Purchase rate per unit in INR."
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "Total purchase amount in INR."
+        },
+        "paidAmount": {
+          "type": "number",
+          "description": "Amount paid to supplier in INR."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PAID", "PENDING"],
+          "description": "Purchase payment status."
+        },
+        "purchaseDateKey": {
+          "type": "string",
+          "description": "YYYY-MM-DD date key for purchase reporting."
+        },
+        "timeLabel": {
+          "type": "string",
+          "description": "Display time such as 10:15 AM."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "purchaseNumber",
+        "supplierName",
+        "itemCategory",
+        "itemSummary",
+        "quantity",
+        "ratePerUnit",
+        "totalAmount",
+        "paidAmount",
+        "status",
+        "purchaseDateKey",
+        "timeLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MillBatch": {
+      "title": "MillBatch",
+      "description": "Factory mustard oil extraction batch tracking sarso consumed, oil extracted, and khali produced.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "batchNumber": {
+          "type": "integer",
+          "description": "Sequential milling batch number."
+        },
+        "sarsoUsedKg": {
+          "type": "number",
+          "description": "Mustard seeds crushed/consumed in Kg."
+        },
+        "oilProducedLtr": {
+          "type": "number",
+          "description": "Extracted mustard oil in Liters."
+        },
+        "khaliProducedKg": {
+          "type": "number",
+          "description": "Mustard cake (khali) byproduct produced in Kg."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional batch note or machine shift."
+        },
+        "batchDateKey": {
+          "type": "string",
+          "description": "YYYY-MM-DD date key."
+        },
+        "timeLabel": {
+          "type": "string",
+          "description": "Display time."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": [
+        "userId",
+        "batchNumber",
+        "sarsoUsedKg",
+        "oilProducedLtr",
+        "khaliProducedKg",
+        "batchDateKey",
+        "timeLabel",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -243,6 +390,14 @@
     "/users/{userId}/activities/{activityId}": {
       "schema": { "$ref": "#/entities/ActivityLog" },
       "description": "Recent business activities scoped to the authenticated user."
+    },
+    "/users/{userId}/purchases/{purchaseId}": {
+      "schema": { "$ref": "#/entities/Purchase" },
+      "description": "Stock purchase records scoped to the authenticated user."
+    },
+    "/users/{userId}/mill_batches/{batchId}": {
+      "schema": { "$ref": "#/entities/MillBatch" },
+      "description": "Factory oil extraction and khali production batches scoped to the authenticated user."
     }
   }
 }
